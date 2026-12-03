@@ -32,9 +32,10 @@
 #include <RE/Skyrim.h>
 #include <SKSE/SKSE.h>
 
-#include <spdlog/sinks/basic_file_sink.h>
+#include <spdlog/sinks/base_sink.h>
 
 #include <Windows.h>
+#include <ShlObj.h>
 
 #include <algorithm>
 #include <array>
@@ -45,7 +46,10 @@
 #include <cstring>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -600,17 +604,72 @@ namespace
 
     const SkeeBuild* g_patchedBuild = nullptr;  // set at kPostLoad; nullptr = nothing patched
 
+    // The folder skse64.log is written to. Not SKSE::log::log_directory(): this CommonLibSSE-NG reads the folder
+    // name through Address Library ID 380738, which is gone since game 1.6.1130; the lookup then lands on the next
+    // ID, the string "Skyrim.INI", and the log ends up in My Games\Skyrim.INI\SKSE.
+    [[nodiscard]] std::optional<std::filesystem::path> LogDirectory()
+    {
+        wchar_t* buffer = nullptr;
+        const HRESULT result = ::SHGetKnownFolderPath(FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr, &buffer);
+        const std::unique_ptr<wchar_t, decltype(&::CoTaskMemFree)> documents(buffer, &::CoTaskMemFree);
+        if (FAILED(result) || !documents) {
+            return std::nullopt;
+        }
+
+        const wchar_t* gameFolder = L"Skyrim Special Edition";
+        if (REL::Module::IsVR()) {
+            gameFolder = L"Skyrim VR";
+        } else {
+            // Only the Steam game ships steam_api64.dll; looked up next to the exe, not in the working directory.
+            wchar_t exe[MAX_PATH]{};
+            const DWORD length = ::GetModuleFileNameW(nullptr, exe, MAX_PATH);
+            std::error_code error;
+            if (length > 0 && length < MAX_PATH &&
+                !std::filesystem::exists(std::filesystem::path(exe).parent_path() / L"steam_api64.dll", error) && !error) {
+                gameFolder = L"Skyrim Special Edition GOG";
+            }
+        }
+        return std::filesystem::path(documents.get()) / L"My Games" / gameFolder / L"SKSE";
+    }
+
+    // Log file opened by its wide path. spdlog's own file sink takes an ANSI path, and converting to one throws when
+    // the Documents path has characters the code page lacks (a Korean account name on an English Windows): no log.
+    class LogFileSink final : public spdlog::sinks::base_sink<std::mutex>
+    {
+    public:
+        explicit LogFileSink(const std::filesystem::path& path) :
+            _file(path, std::ios::binary | std::ios::trunc)
+        {}
+
+        [[nodiscard]] bool IsOpen() const { return _file.is_open(); }
+
+    protected:
+        void sink_it_(const spdlog::details::log_msg& message) override
+        {
+            spdlog::memory_buf_t line;
+            formatter_->format(message, line);
+            _file.write(line.data(), static_cast<std::streamsize>(line.size()));
+        }
+
+        void flush_() override { _file.flush(); }
+
+    private:
+        std::ofstream _file;
+    };
+
     void InitializeLogging()
     {
-        auto logDirectory = SKSE::log::log_directory();
+        auto logDirectory = LogDirectory();
         if (!logDirectory) {
             return;
         }
         std::error_code error;
         std::filesystem::create_directories(*logDirectory, error);
         try {
-            auto sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(
-                (*logDirectory / "SkeeHeadPartLookupFix.log").string(), true);
+            auto sink = std::make_shared<LogFileSink>(*logDirectory / L"SkeeHeadPartLookupFix.log");
+            if (!sink->IsOpen()) {
+                return;
+            }
             auto logger = std::make_shared<spdlog::logger>("skee_headpart_lookup_fix", std::move(sink));
             spdlog::set_default_logger(std::move(logger));
             spdlog::set_level(spdlog::level::info);
@@ -649,11 +708,18 @@ namespace
 
 SKSEPluginLoad(const SKSE::LoadInterface* skse)
 {
-    SKSE::Init(skse);
     InitializeLogging();
     if (const auto* plugin = SKSE::PluginDeclaration::GetSingleton()) {
         SKSE::log::info("{} {} loading", plugin->GetName(), plugin->GetVersion().string("."));  // version from CMakeLists
     }
+
+    // Every supported RaceMenu build is for game 1.5.x or 1.6.x. Elsewhere SKSE::Init must not run: this
+    // CommonLibSSE-NG cannot read the Address Library of 1.7+, and ends the game with an error box when it tries.
+    if (const auto runtime = skse->RuntimeVersion(); runtime[1] != 5 && runtime[1] != 6) {
+        SKSE::log::warn("Game version {} is not supported; not patching", runtime.string("."));
+        return true;
+    }
+    SKSE::Init(skse);
 
     if (auto* messaging = SKSE::GetMessagingInterface(); !messaging || !messaging->RegisterListener(OnMessage)) {
         SKSE::log::error("Could not register the SKSE message listener");

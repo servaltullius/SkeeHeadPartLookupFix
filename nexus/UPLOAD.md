@@ -1,11 +1,11 @@
-# 넥서스 업로드 안내 (Skee HeadPart Lookup Fix 2.1.0)
+# 넥서스 업로드 안내 (Skee HeadPart Lookup Fix 2.1.1)
 
 ## 1. 기본 정보 (Mod details)
 
 | 항목 | 넣을 값 |
 |---|---|
 | Mod name | `Skee HeadPart Lookup Fix` |
-| Version | `2.1.0` |
+| Version | `2.1.1` |
 | Category | **Bug Fixes** (OverlayFix, cosave Load Crash Fix, Hitch Hunter 와 같은 분류) |
 | Language | English |
 | Author | 본인 닉네임 |
@@ -46,9 +46,9 @@ Removes a slow head part lookup in RaceMenu (skee64.dll) that causes stutter whe
 
 | 항목 | 값 |
 |---|---|
-| File | `G:\skyrim-build\SkeeHeadPartLookupFix\SkeeHeadPartLookupFix-2.1.0.zip` (DLL 하나) |
+| File | `G:\skyrim-build\SkeeHeadPartLookupFix\SkeeHeadPartLookupFix-2.1.1.zip` (DLL 하나) |
 | File name | `Skee HeadPart Lookup Fix` |
-| Version | `2.1.0` |
+| Version | `2.1.1` |
 | Category | Main Files |
 | Description | `SE 1.5.97 and AE 1.6.1170 / GOG. One DLL, all supported RaceMenu builds.` |
 
@@ -85,6 +85,12 @@ Removes a slow head part lookup in RaceMenu (skee64.dll) that causes stutter whe
 ## 8. 변경 기록 (Changelog)
 
 ```
+2.1.1
+- The log is now written next to skse64.log. On game 1.6.1130 and newer, 2.1.0 wrote it to Documents\My Games\Skyrim.INI\SKSE. You can delete that old log; it is no longer updated.
+- The log is also created when the Documents path has characters outside the system code page (for example a Korean or Vietnamese account name).
+- On game versions it does not support (1.7.x), the plugin now stays idle. 2.1.0 closed the game at startup with an error box.
+- No change to the patches themselves.
+
 2.1.0 - First public release.
 - Supports RaceMenu 0.4.20.0 (Steam, GOG), 0.4.19.16 (AE) and 0.4.16 (SE).
 - Sculpt head part lookup and GetHeadPartByName answered from a name table (same first-match result).
@@ -93,7 +99,7 @@ Removes a slow head part lookup in RaceMenu (skee64.dll) that causes stutter whe
 
 ## 9. 올리기 전 체크
 
-- [x] zip 의 DLL 이 게임에서 확인한 빌드인가 (경로 정리 빌드 2026-10-23 14:26, 14:32 실행 확인: patched 2줄, 75회 적중, 되돌아감 0)
+- [x] zip 의 DLL 이 게임에서 확인한 빌드인가 (2.1.1: `Skyrim Special Edition\SKSE` 에 로그 생김, patched 2줄, 75회 적중, 되돌아감 0. 2026-12-03 23:42 실행 확인)
 - [ ] 설명 미리보기에서 BBCode 가 깨지지 않는가
 - [ ] 요구 사항 3개를 연결했는가
 - [ ] Permissions / Credits 에 Expired(RaceMenu) 가 들어갔는가

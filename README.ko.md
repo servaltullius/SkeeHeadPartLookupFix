@@ -50,7 +50,8 @@ BSFixedString 을 생성/해제**한다. 이 플러그인은 그 비용을 없�
 
 ## 로그
 
-`SkeeHeadPartLookupFix.log` (SKSE 로그 폴더).
+`SkeeHeadPartLookupFix.log` (`skse64.log`와 같은 폴더).
+- 2.1.0 은 게임 1.6.1130 이상에서 `문서\My Games\Skyrim.INI\SKSE\` 에 남는다(2.1.1 에서 고침).
 - 시작 시 남는 줄:
   - skee64 식별(파일 버전, 타임스탬프, 크기)
   - 패치 지점마다 `patched ...`
@@ -83,6 +84,12 @@ BSFixedString 을 생성/해제**한다. 이 플러그인은 그 비용을 없�
 
 ## 기록
 
+- 2.1.1
+  - 로그가 `My Games\Skyrim.INI\SKSE` 에 남던 문제를 고쳤다. CommonLibSSE-NG 가 폴더 이름을 읽는 Address Library ID(380738)가
+    1.6.1130 부터 없어서 다음 ID 의 문자열("Skyrim.INI")을 읽었다. 패치 코드는 그대로다.
+  - 문서 폴더 경로에 시스템 코드페이지로 표현할 수 없는 글자(영문 Windows 의 한글 계정 이름 등)가 있으면 로그가 아예 안 생기던 문제를 고쳤다.
+  - 게임 1.7.x 에서는 아무것도 하지 않는다. 2.1.0 은 시작할 때 오류 창을 띄우고 게임을 끝냈다(CommonLibSSE-NG 가 1.7 용
+    Address Library 를 못 읽는다).
 - 2.1.0
   - Reset3D 진단 기능과 ini 를 제거했다.
   - 로그를 요약 한 줄로 줄였다.

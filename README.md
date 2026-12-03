@@ -69,8 +69,9 @@ Load order does not matter. It can be added or removed at any time; it changes n
 ## Compatibility
 
 - The patches were tested in game on RaceMenu 0.4.20.0 (Steam, AE 1.6.1170) with version 2.0.0, alongside
-  *RaceMenu OverlayFix and Various Mod Fixes* and *Racemenu(SKEE) cosave Load Crash Fix*. 2.1.0 changes
-  no patch code; it removes the diagnostic options and shortens the log.
+  *RaceMenu OverlayFix and Various Mod Fixes* and *Racemenu(SKEE) cosave Load Crash Fix*. Later
+  versions change no patch code: 2.1.0 removes the diagnostic options and shortens the log, 2.1.1 fixes
+  where the log is written and no longer closes the game on unsupported game versions (1.7.x).
 - GOG 0.4.20.0, 0.4.19.16 and SE 0.4.16 support was verified against the original DLLs (build
   identification, every checked instruction, and no branches into the patched bytes). **It has not
   yet been tested in game.** Reports with the log file are welcome.
@@ -79,8 +80,10 @@ Load order does not matter. It can be added or removed at any time; it changes n
 
 ## Log
 
-`Documents\My Games\Skyrim Special Edition\SKSE\SkeeHeadPartLookupFix.log` (the folder can differ
-depending on your INI location).
+`Documents\My Games\Skyrim Special Edition\SKSE\SkeeHeadPartLookupFix.log`, next to `skse64.log`
+(GOG: `Skyrim Special Edition GOG`).
+
+Version 2.1.0 on game 1.6.1130 or newer writes it to `Documents\My Games\Skyrim.INI\SKSE\` instead.
 
 ```
 RaceMenu 0.4.20.0 (AE, Steam): patched skee64+BDDF4 (sculpt head part lookup) -> ...
