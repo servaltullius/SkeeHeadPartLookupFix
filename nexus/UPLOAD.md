@@ -1,11 +1,11 @@
-# 넥서스 업로드 안내 (Skee HeadPart Lookup Fix 2.1.1)
+# 넥서스 업로드 안내 (Skee HeadPart Lookup Fix 2.2.0)
 
 ## 1. 기본 정보 (Mod details)
 
 | 항목 | 넣을 값 |
 |---|---|
 | Mod name | `Skee HeadPart Lookup Fix` |
-| Version | `2.1.1` |
+| Version | `2.2.0` |
 | Category | **Bug Fixes** (OverlayFix, cosave Load Crash Fix, Hitch Hunter 와 같은 분류) |
 | Language | English |
 | Author | 본인 닉네임 |
@@ -13,7 +13,7 @@
 
 요약 문구:
 ```
-Removes a slow head part lookup in RaceMenu (skee64.dll) that causes stutter when a sculpted face is rebuilt in load orders with many head parts. Same result as the original, answered from a table. RaceMenu 0.4.20.0 Steam/GOG, 0.4.19.16 (AE) and 0.4.16 (SE).
+Removes a slow head part lookup in RaceMenu (skee64.dll) that causes stutter when a sculpted face is rebuilt in load orders with many head parts. Same result as the original, answered from a table. RaceMenu 0.5.0.0-beta (1.7.104), 0.4.20.0 Steam/GOG, 0.4.19.16 (AE) and 0.4.16 (SE).
 ```
 
 ## 2. 설명 (Description)
@@ -37,7 +37,7 @@ Removes a slow head part lookup in RaceMenu (skee64.dll) that causes stutter whe
 |---|---|---|
 | Skyrim Script Extender (SKSE64) | 30379 | |
 | Address Library for SKSE Plugins | 32444 | |
-| RaceMenu | 19080 | `0.4.20.0 (Steam/GOG), 0.4.19.16 or 0.4.16 (SE)` |
+| RaceMenu | 19080 | `0.5.0.0-beta, 0.4.20.0 (Steam/GOG), 0.4.19.16 or 0.4.16 (SE)` |
 
 - DLC: 필요 없음.
 - VR 은 지원하지 않는다. VR 용 Address Library 는 넣지 않는다.
@@ -46,11 +46,11 @@ Removes a slow head part lookup in RaceMenu (skee64.dll) that causes stutter whe
 
 | 항목 | 값 |
 |---|---|
-| File | `G:\skyrim-build\SkeeHeadPartLookupFix\SkeeHeadPartLookupFix-2.1.1.zip` (DLL 하나) |
+| File | `G:\skyrim-build\SkeeHeadPartLookupFix\SkeeHeadPartLookupFix-2.2.0.zip` (DLL 하나) |
 | File name | `Skee HeadPart Lookup Fix` |
-| Version | `2.1.1` |
+| Version | `2.2.0` |
 | Category | Main Files |
-| Description | `SE 1.5.97 and AE 1.6.1170 / GOG. One DLL, all supported RaceMenu builds.` |
+| Description | `SE 1.5.97, AE 1.6.1170 / GOG and 1.7.104. One DLL, all supported RaceMenu builds.` |
 
 - zip 은 `SKSE\Plugins\SkeeHeadPartLookupFix.dll` 구조라 MO2/Vortex 에서 바로 설치된다.
 - 소스 코드: 아래 7번 참고.
@@ -85,6 +85,11 @@ Removes a slow head part lookup in RaceMenu (skee64.dll) that causes stutter whe
 ## 8. 변경 기록 (Changelog)
 
 ```
+2.2.0
+- Supports RaceMenu 0.5.0.0-beta (game 1.7.104). Not yet tested in game: reports with the log file are welcome.
+- Only that exact beta build is supported. If RaceMenu is rebuilt, this plugin needs an update.
+- No change for the other RaceMenu builds.
+
 2.1.1
 - The log is now written next to skse64.log. On game 1.6.1130 and newer, 2.1.0 wrote it to Documents\My Games\Skyrim.INI\SKSE. You can delete that old log; it is no longer updated.
 - The log is also created when the Documents path has characters outside the system code page (for example a Korean or Vietnamese account name).
@@ -99,7 +104,8 @@ Removes a slow head part lookup in RaceMenu (skee64.dll) that causes stutter whe
 
 ## 9. 올리기 전 체크
 
-- [x] zip 의 DLL 이 게임에서 확인한 빌드인가 (2.1.1: `Skyrim Special Edition\SKSE` 에 로그 생김, patched 2줄, 75회 적중, 되돌아감 0. 2026-12-03 23:42 실행 확인)
+- [x] zip 의 DLL 이 게임에서 확인한 빌드인가 (2.2.0: 게임 1.6.1170 에서 patched 2줄, 15회 적중, 되돌아감 0. 2026-12-04 03:20 실행 확인)
+- [ ] 게임 1.7.104 + RaceMenu 0.5.0.0-beta 에서 확인했는가 (patched 1줄, 세이브 로드 뒤 스컬프트한 얼굴이 정상)
 - [ ] 설명 미리보기에서 BBCode 가 깨지지 않는가
 - [ ] 요구 사항 3개를 연결했는가
 - [ ] Permissions / Credits 에 Expired(RaceMenu) 가 들어갔는가

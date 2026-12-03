@@ -29,6 +29,7 @@ It does [b]not[/b] raise average FPS. It removes the hitches that face rebuilds 
 [size=5][b]Supported RaceMenu builds[/b][/size]
 
 [list]
+[*][b]RaceMenu 0.5.0.0-beta[/b], AE 1.7.104: GetHeadPartByName (the sculpt code calls it on this build, so all 6 callers get faster). [b]Not yet tested in game.[/b]
 [*][b]RaceMenu 0.4.20.0 (Steam)[/b], AE 1.6.1170: sculpt lookup + GetHeadPartByName. [color=#6aa84f]Tested in game.[/color]
 [*][b]RaceMenu 0.4.20.0 (GOG)[/b], AE GOG: sculpt lookup + GetHeadPartByName.
 [*][b]RaceMenu 0.4.19.16[/b], AE 1.6.1170: sculpt lookup + GetHeadPartByName.
@@ -37,7 +38,9 @@ It does [b]not[/b] raise average FPS. It removes the hitches that face rebuilds 
 
 GOG 0.4.20.0, 0.4.19.16 and SE 0.4.16 support was checked against the original DLLs (build identification, every instruction the patch relies on, and no branches into the patched bytes), but [b]has not been tested in game yet[/b]. Reports with the log file are very welcome.
 
-[b]Safety check.[/b] The plugin recognises the exact skee64.dll build, then checks every instruction it relies on: 18 locations on AE, 9 on SE. If anything differs, [b]it does not patch[/b] and writes the reason to its log. That covers an unknown build, an edited or recompiled skee64.dll, or another plugin having changed the same code. Without a patch, RaceMenu just runs as it always did.
+RaceMenu 0.5.0.0 is a beta, and only that exact build is supported. If RaceMenu is rebuilt, this plugin needs an update.
+
+[b]Safety check.[/b] The plugin recognises the exact skee64.dll build, then checks every instruction it relies on: 18 or 19 locations on AE, 9 on SE. If anything differs, [b]it does not patch[/b] and writes the reason to its log. That covers an unknown build, an edited or recompiled skee64.dll, or another plugin having changed the same code. Without a patch, RaceMenu just runs as it always did.
 
 [b]Not supported:[/b] RaceMenu VR, edited or recompiled skee64.dll builds, and RaceMenu builds not listed above (including future builds for newer game versions).
 
@@ -77,7 +80,7 @@ The last line counts one save load. If you see [b]not patching[/b], the line giv
 [size=5][b]Known limitations[/b][/size]
 
 [list]
-[*]On AE builds, three more copies of the same lookup are inlined in code that did not show up in profiling (they look like preset handling). Those keep the original scan.
+[*]On the 0.4.x AE builds, three more copies of the same lookup are inlined in code that did not show up in profiling (they look like preset handling). Those keep the original scan.
 [*]Only helps when a sculpted face is rebuilt. Other hitches have other causes.
 [/list]
 
@@ -104,12 +107,13 @@ MIT licensed: [url=https://github.com/servaltullius/SkeeHeadPartLookupFix]github
 
 [size=4][b]지원 버전[/b][/size]
 [list]
+[*]레이스메뉴 0.5.0.0-beta, AE 1.7.104 (이 베타 빌드만 지원)
 [*]레이스메뉴 0.4.20.0 (Steam), AE 1.6.1170: [color=#6aa84f]게임에서 확인함[/color]
 [*]레이스메뉴 0.4.20.0 (GOG)
 [*]레이스메뉴 0.4.19.16, AE 1.6.1170
 [*]레이스메뉴 0.4.16, SE 1.5.97
 [/list]
-Steam 외 버전은 원본 DLL과 대조해서 확인했지만, 아직 게임에서는 테스트하지 못했습니다. 로그와 함께 제보해 주시면 감사하겠습니다.
+0.4.20.0 Steam 외 버전은 원본 DLL과 대조해서 확인했지만, 아직 게임에서는 테스트하지 못했습니다. 로그와 함께 제보해 주시면 감사하겠습니다.
 
 skee64.dll 빌드와 고칠 코드가 예상과 하나라도 다르면 [b]패치하지 않고[/b] 이유를 로그에 남깁니다. 이때는 레이스메뉴가 원래대로 동작합니다.
 
@@ -117,7 +121,7 @@ skee64.dll 빌드와 고칠 코드가 예상과 하나라도 다르면 [b]패치
 SKSE64, Address Library for SKSE Plugins, 레이스메뉴(위 버전 중 하나)가 필요합니다. 모드 관리자로 설치하면 되고, 로드 순서는 상관없습니다. 세이브에 남는 게 없어서 언제든 넣거나 뺄 수 있습니다.
 
 [size=4][b]로그[/b][/size]
-위치는 [i]문서\My Games\Skyrim Special Edition\SKSE\SkeeHeadPartLookupFix.log[/i]입니다(GOG는 [i]Skyrim Special Edition GOG[/i] 폴더). 2.1.0은 게임 1.6.1130 이상에서 [i]문서\My Games\Skyrim.INI\SKSE[/i]에 남기며, 2.1.1에서 고쳤습니다.[b]patched[/b] 줄이 있으면 적용된 것이고, [b]not patching[/b] 줄이 있으면 적용되지 않은 이유가 함께 적혀 있습니다.
+위치는 [i]문서\My Games\Skyrim Special Edition\SKSE\SkeeHeadPartLookupFix.log[/i]입니다(GOG는 [i]Skyrim Special Edition GOG[/i] 폴더). 2.1.0은 게임 1.6.1130 이상에서 [i]문서\My Games\Skyrim.INI\SKSE[/i]에 남기며, 2.1.1에서 고쳤습니다. [b]patched[/b] 줄이 있으면 적용된 것이고, [b]not patching[/b] 줄이 있으면 적용되지 않은 이유가 함께 적혀 있습니다.
 
 평균 FPS를 올리는 모드는 아닙니다. 스컬프트한 얼굴을 다시 만들 때 생기는 끊김만 없애 줍니다.
 [/spoiler]

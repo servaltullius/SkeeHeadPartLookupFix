@@ -1,0 +1,21 @@
+#include <winver.h>
+
+1 VERSIONINFO
+FILEVERSION @rc_version@
+PRODUCTVERSION @rc_version@
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "ProductVersion", "@game_version@\0"
+            VALUE "FileVersion", "@game_version@\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

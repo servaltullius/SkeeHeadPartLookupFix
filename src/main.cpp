@@ -2,7 +2,7 @@
 //
 // RaceMenu (skee64.dll) applies sculpt data to every face geometry of an actor whose face is rebuilt
 // (TESNPC::UpdateMorphs hook -> FaceMorphInterface::ApplyMorphs -> per-geometry lambda; skee64+0xBDD50 in
-// 0.4.20.0 Steam). On AE builds that lambda has GetHeadPartByName() inlined:
+// 0.4.20.0 Steam). On the 0.4.x AE builds that lambda has GetHeadPartByName() inlined:
 //
 //     for (i = 0; i < dataHandler->headParts.count; i++) {
 //         BSFixedString partName(name.c_str());          // string-pool insert, every iteration
@@ -21,13 +21,12 @@
 // Anything the map cannot answer exactly (not built yet, head part array changed, slot name differs,
 // non-ASCII name) -> index 0, i.e. the original full scan.
 //
-// Every build also has GetHeadPartByName as a function of its own (all callers on SE 0.4.16, one other
-// caller on AE); it is replaced as a whole (same first-match result, from the map).
+// Every build also has GetHeadPartByName as a function of its own; it is replaced as a whole.
 //
 // Supported builds (kBuilds): RaceMenu 0.4.20.0 Steam and GOG, 0.4.19.16 (AE 1.6.1170): sculpt loop + the
-// function; 0.4.16 (SE 1.5.97): the function (the sculpt lambda calls it there). A build is recognised by
-// its PE timestamp and image size, then every instruction the patches rely on is checked; anything else is
-// left alone. Three more inlined copies on AE (preset paths, not hot in profiles) keep the original scan.
+// function; 0.4.16 (SE 1.5.97) and 0.5.0.0-beta (AE 1.7.104): the function, including sculpt (six callers
+// in the beta). A build is recognised by its PE timestamp and image size, then the instructions are checked.
+// Three more inlined copies on the 0.4.x AE builds (preset paths, not hot in profiles) keep the original scan.
 
 #include <RE/Skyrim.h>
 #include <SKSE/SKSE.h>
@@ -132,6 +131,8 @@ namespace
     constexpr std::uint32_t kHeadPartArrayOffset = 0x130;  // DataHandler::headParts.entries (SE and AE)
     constexpr std::uint32_t kHeadPartCountOffset = 0x140;  // DataHandler::headParts.count
     constexpr std::uint32_t kPartNameOffset = 0x118;       // BGSHeadPart BSFixedString compared by the loop
+    constexpr std::uint32_t kFormTypeOffset = 0x1A;        // TESForm::formType, checked by the 0.5 loop
+    constexpr std::byte kHeadPartFormType{ 0x0C };
 
     struct ExpectedBytes
     {
@@ -142,7 +143,7 @@ namespace
     enum class PatchKind
     {
         kInlineLoop,    // NOPs in front of the sculpt lambda's inlined loop -> call stub that sets EBX
-        kWholeFunction  // GetHeadPartByName(const std::string&) entry -> jmp SHLF_GetHeadPartByName
+        kWholeFunction  // GetHeadPartByName entry -> jmp to the build's replacement
     };
 
     struct PatchSite
@@ -160,9 +161,10 @@ namespace
         std::uint32_t sizeOfImage;
         std::vector<PatchSite> sites;
         std::vector<ExpectedBytes> expected;  // every instruction the patches rely on
+        std::uintptr_t dataHandlerRva = 0;    // 0.5 uses skee's own GetSingleton(bool) and original scan
     };
 
-    // GetHeadPartByName compiles to the same 0xD1-byte function in every supported build (only the game
+    // GetHeadPartByName compiles to the same 0xD1-byte function in every supported 0.4.x build (only the game
     // addresses it adds differ), so its checks are offsets from the function start.
     [[nodiscard]] std::vector<ExpectedBytes> GetHeadPartByNameChecks(std::uintptr_t fn)
     {
@@ -188,7 +190,75 @@ namespace
 
     // For kInlineLoop: EBX is the loop index (0 at the site), RDI = DataHandler, the count/array/name offsets,
     // the std::string local (its capacity compare at nameRsp+18h), and the loop head after the site.
-    const std::array<SkeeBuild, 4> kBuilds{ {
+    const std::array<SkeeBuild, 5> kBuilds{ {
+        { "RaceMenu 0.5.0.0-beta (AE)", 0x6AE156A2, 0x7DC000,
+            { { PatchKind::kWholeFunction, 0xF5560, 5, 0 } }, {
+                // prologue; first instruction is copied to the trampoline
+                { 0xF5560, { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x20, 0x56, 0x57,
+                             0x41, 0x54, 0x41, 0x56, 0x41, 0x57, 0x48, 0x83, 0xEC, 0x20 } },
+                // keep the string argument; call GetSingleton; skip null
+                { 0xF5576, { 0x4C, 0x8B, 0xF1, 0xE8, 0x62, 0xA7, 0x2A, 0x00, 0x48, 0x8B, 0xE8, 0x48,
+                             0x85, 0xC0, 0x0F, 0x84, 0x70, 0x01, 0x00, 0x00 } },
+                // count at +140h; start at index zero
+                { 0xF558A, { 0x83, 0xB8, 0x40, 0x01, 0x00, 0x00, 0x00, 0x0F, 0x86, 0x63, 0x01, 0x00,
+                             0x00, 0x33, 0xF6 } },
+                // entries at +130h; skip null pointers
+                { 0xF55B2, { 0x48, 0x8B, 0x85, 0x30, 0x01, 0x00, 0x00, 0x48, 0x8B, 0x3C, 0xF0, 0x48,
+                             0x85, 0xFF, 0x0F, 0x84, 0x26, 0x01, 0x00, 0x00 } },
+                // skip forms whose type at +1Ah is not 0Ch
+                { 0xF55C6, { 0x33, 0xC0, 0x80, 0x7F, 0x1A, 0x0C, 0x48, 0x0F, 0x45, 0xF8, 0x48, 0x85,
+                             0xFF, 0x0F, 0x84, 0x13, 0x01, 0x00, 0x00 } },
+                // MSVC string, short or heap
+                { 0xF55D9, { 0x49, 0x83, 0x7E, 0x18, 0x0F, 0x76, 0x05, 0x49, 0x8B, 0x1E, 0xEB, 0x03,
+                             0x49, 0x8B, 0xDE } },
+                // string temporary; resolve and cache the pool constructor
+                { 0xF55E8, { 0x48, 0x89, 0x44, 0x24, 0x58, 0x48, 0x85, 0xDB, 0x74, 0x5D, 0x49, 0x8B,
+                             0x07, 0x41, 0x8B, 0x04, 0x04, 0x39, 0x05, 0x91, 0x22, 0x68, 0x00, 0x7E,
+                             0x3B, 0x48, 0x8D, 0x0D, 0x88, 0x22, 0x68, 0x00, 0xE8, 0xD3, 0xC2, 0x41,
+                             0x00, 0x83, 0x3D, 0x7C, 0x22, 0x68, 0x00, 0xFF, 0x75, 0x26, 0x48, 0xC7,
+                             0x44, 0x24, 0x60, 0x29, 0x0E, 0x01, 0x00, 0x48, 0x8D, 0x4C, 0x24, 0x60,
+                             0xE8, 0x87, 0x1D, 0xF5, 0xFF, 0x48, 0x89, 0x05, 0x68, 0x22, 0x68, 0x00,
+                             0x48, 0x8D, 0x0D, 0x59, 0x22, 0x68, 0x00, 0xE8, 0x34, 0xC2, 0x41, 0x00 } },
+                // intern the NUL-terminated name
+                { 0xF563C, { 0x48, 0x8B, 0xD3, 0x48, 0x8D, 0x4C, 0x24, 0x58, 0xFF, 0x15, 0x4E, 0x22,
+                             0x68, 0x00, 0x48, 0x8B, 0x44, 0x24, 0x58 } },
+                // formEditorID at +118h; equal pool pointers match
+                { 0xF564F, { 0x48, 0x8B, 0x97, 0x18, 0x01, 0x00, 0x00, 0x48, 0x3B, 0xD0, 0x0F, 0x84,
+                             0xB4, 0x00, 0x00, 0x00 } },
+                // empty formEditorID (null or zero length)
+                { 0xF565F, { 0x48, 0x85, 0xD2, 0x74, 0x12, 0x48, 0x8D, 0x4A, 0xE8, 0x48, 0x85, 0xC9,
+                             0x74, 0x09, 0xF7, 0x42, 0xF8, 0xFF, 0xFF, 0xFF, 0x00, 0x75, 0x20 } },
+                // empty key also matches an empty formEditorID
+                { 0xF5676, { 0x48, 0x85, 0xC0, 0x0F, 0x84, 0x94, 0x00, 0x00, 0x00, 0x48, 0x83, 0xC0,
+                             0xE8, 0x0F, 0x84, 0x8A, 0x00, 0x00, 0x00, 0xF7, 0x40, 0x10, 0xFF, 0xFF,
+                             0xFF, 0x00, 0x0F, 0x84, 0x7D, 0x00, 0x00, 0x00 } },
+                // release; next slot; return null at end
+                { 0xF56E0, { 0x48, 0x8D, 0x4C, 0x24, 0x58, 0xFF, 0x15, 0xBD, 0x21, 0x68, 0x00, 0x90,
+                             0xFF, 0xC6, 0x3B, 0xB5, 0x40, 0x01, 0x00, 0x00, 0x0F, 0x82, 0xB8, 0xFE,
+                             0xFF, 0xFF, 0x33, 0xC0 } },
+                // common return
+                { 0xF56FC, { 0x48, 0x8B, 0x5C, 0x24, 0x50, 0x48, 0x8B, 0x6C, 0x24, 0x68, 0x48, 0x83,
+                             0xC4, 0x20, 0x41, 0x5F, 0x41, 0x5E, 0x41, 0x5C, 0x5F, 0x5E, 0xC3 } },
+                // release; return first matching part
+                { 0xF575D, { 0x48, 0x8D, 0x4C, 0x24, 0x58, 0xFF, 0x15, 0x40, 0x21, 0x68, 0x00, 0x90,
+                             0x48, 0x8B, 0xC7, 0xEB, 0x8E } },
+                // GetSingleton prologue and TLS index
+                { 0x39FCE0, { 0x48, 0x83, 0xEC, 0x28, 0x8B, 0x0D, 0x3E, 0x67, 0x3D, 0x00, 0x65, 0x48,
+                              0x8B, 0x04, 0x25, 0x58, 0x00, 0x00, 0x00, 0xBA, 0x38, 0x00, 0x00, 0x00 } },
+                // static initialisation guard
+                { 0x39FCF8, { 0x48, 0x8B, 0x04, 0xC8, 0x8B, 0x04, 0x02, 0x39, 0x05, 0x1B, 0x95, 0x3D,
+                              0x00, 0x7F, 0x0F } },
+                // dereference the cached singleton address
+                { 0x39FD07, { 0x48, 0x8B, 0x05, 0x1A, 0x95, 0x3D, 0x00, 0x48, 0x8B, 0x00, 0x48, 0x83,
+                              0xC4, 0x28, 0xC3 } },
+                // resolve and cache the singleton address
+                { 0x39FD2B, { 0x48, 0xC7, 0x44, 0x24, 0x38, 0x8D, 0x1B, 0x06, 0x00, 0x48, 0x8D, 0x4C,
+                              0x24, 0x38, 0xE8, 0x72, 0x76, 0xCA, 0xFF, 0x48, 0x89, 0x05, 0xE3, 0x94,
+                              0x3D, 0x00 } },
+                // first-call return
+                { 0x39FD51, { 0x48, 0x8B, 0x05, 0xD0, 0x94, 0x3D, 0x00, 0x48, 0x8B, 0x00, 0x48, 0x83,
+                              0xC4, 0x28, 0xC3 } },
+            }, 0x39FCE0 },
         { "RaceMenu 0.4.20.0 (AE, Steam)", 0x69E40A71, 0x274000,
             { { PatchKind::kInlineLoop, 0xBDDF4, 12, 0x78 }, { PatchKind::kWholeFunction, 0x582C0, 5, 0 } },
             Concat({
@@ -281,8 +351,14 @@ namespace
         const std::byte* dataHandler{ nullptr };
         const std::byte* const* entries{ nullptr };  // the array the map was built from
         std::uint32_t count{ 0 };
+        bool useBetaRules{ false };
         std::unordered_map<std::string, std::uint32_t, CiHash, CiEqual> byName;
     };
+
+    using SkeeLookup = const std::byte* (*)(const std::string*);
+    using SkeeGetDataHandler = const std::byte* (*)(bool);
+    SkeeGetDataHandler g_skeeDataHandler = nullptr;
+    SkeeLookup g_originalLookup = nullptr;
 
     std::atomic<const HeadPartIndex*> g_index{ nullptr };
     std::atomic<std::uint64_t> g_hits{ 0 };
@@ -300,9 +376,12 @@ namespace
         return *reinterpret_cast<const std::uint32_t*>(dataHandler + kHeadPartCountOffset);
     }
 
-    [[nodiscard]] const char* PartName(const std::byte* headPart) noexcept
+    [[nodiscard]] const char* PartName(const std::byte* headPart, bool checkFormType = false) noexcept
     {
-        return headPart ? *reinterpret_cast<const char* const*>(headPart + kPartNameOffset) : nullptr;
+        if (!headPart || (checkFormType && headPart[kFormTypeOffset] != kHeadPartFormType)) {
+            return nullptr;
+        }
+        return *reinterpret_cast<const char* const*>(headPart + kPartNameOffset);
     }
 
     constexpr std::uint32_t kScan = 0xFFFFFFFF;
@@ -314,7 +393,7 @@ namespace
     {
         const HeadPartIndex* index = g_index.load(std::memory_order_acquire);
         if (!index || index->dataHandler != dataHandler || index->count != HeadPartCount(dataHandler) ||
-            index->entries != HeadPartEntries(dataHandler) || HasNonAscii(key)) {
+            index->entries != HeadPartEntries(dataHandler) || (index->useBetaRules && key.empty()) || HasNonAscii(key)) {
             g_fallbacks.fetch_add(1, std::memory_order_relaxed);
             return kScan;
         }
@@ -326,7 +405,7 @@ namespace
             return index->count;  // same result as a full scan without a match
         }
 
-        const char* slotName = PartName(index->entries[it->second]);
+        const char* slotName = PartName(index->entries[it->second], index->useBetaRules);
         if (!slotName || !CiEqual{}(slotName, key)) {
             g_fallbacks.fetch_add(1, std::memory_order_relaxed);
             return kScan;  // slot changed under us
@@ -375,9 +454,29 @@ namespace
         return nullptr;
     }
 
+    // The beta interns name.c_str() and treats null and empty pool entries alike. Not noexcept: an exception from
+    // the original function must reach its caller, as without the patch.
+    const std::byte* GetHeadPartByNameBeta(const std::string* name)
+    {
+        const auto* dataHandler = g_skeeDataHandler(false);
+        if (!name || !dataHandler) {
+            return nullptr;
+        }
+        // Read before the lookup, which only answers while they still match the map.
+        const std::uint32_t count = HeadPartCount(dataHandler);
+        const auto* const* entries = HeadPartEntries(dataHandler);
+        const auto slot = LookupSlot(name->c_str(), dataHandler);
+        if (slot == kScan) {
+            return g_originalLookup(name);
+        }
+        return slot < count ? entries[slot] : nullptr;
+    }
+
+    // Built once at kDataLoaded: head part names and types do not change after the game data is loaded.
     void BuildIndex()
     {
-        auto* dataHandler = reinterpret_cast<const std::byte*>(RE::TESDataHandler::GetSingleton());
+        const auto* dataHandler = g_skeeDataHandler ? g_skeeDataHandler(false) :
+            reinterpret_cast<const std::byte*>(RE::TESDataHandler::GetSingleton());
         if (!dataHandler) {
             SKSE::log::error("TESDataHandler not available; lookup cache not built (original scan stays in use)");
             return;
@@ -387,13 +486,14 @@ namespace
         index->dataHandler = dataHandler;
         index->entries = HeadPartEntries(dataHandler);
         index->count = HeadPartCount(dataHandler);
+        index->useBetaRules = g_skeeDataHandler != nullptr;
         index->byName.reserve(index->count);
 
         std::uint32_t named = 0;
         std::uint32_t duplicates = 0;
         std::uint32_t nonAscii = 0;
         for (std::uint32_t i = 0; i < index->count; ++i) {
-            const char* name = PartName(index->entries[i]);
+            const char* name = PartName(index->entries[i], index->useBetaRules);
             if (!name) {
                 continue;  // left to the original scan (the slot check fails for it)
             }
@@ -495,11 +595,28 @@ namespace
         return code;
     }
 
-    // kWholeFunction thunk, reached by `jmp rel32` from the function entry: jmp [rip+0] -> SHLF_GetHeadPartByName
-    [[nodiscard]] std::array<std::uint8_t, 14> WholeFunctionThunk()
+    constexpr std::size_t kAbsoluteJumpSize = 14;
+
+    // jmp [rip+0] keeps all registers intact across the jump.
+    [[nodiscard]] std::array<std::uint8_t, kAbsoluteJumpSize> AbsoluteJump(std::uintptr_t target)
     {
-        std::array<std::uint8_t, 14> code{ 0xFF, 0x25, 0x00, 0x00, 0x00, 0x00 };
-        PutU64(code.data() + 6, reinterpret_cast<std::uint64_t>(&SHLF_GetHeadPartByName));
+        std::array<std::uint8_t, kAbsoluteJumpSize> code{ 0xFF, 0x25, 0x00, 0x00, 0x00, 0x00 };
+        PutU64(code.data() + 6, target);
+        return code;
+    }
+
+    [[nodiscard]] std::vector<std::uint8_t> WholeFunctionThunk(std::uintptr_t entry, std::size_t len, bool keepOriginal)
+    {
+        const auto jump = AbsoluteJump(reinterpret_cast<std::uintptr_t>(
+            keepOriginal ? &GetHeadPartByNameBeta : &SHLF_GetHeadPartByName));
+        std::vector<std::uint8_t> code(jump.begin(), jump.end());
+        if (keepOriginal) {
+            // The checked first instruction has no RIP-relative operand.
+            const auto* first = reinterpret_cast<const std::uint8_t*>(entry);
+            code.insert(code.end(), first, first + len);
+            const auto resume = AbsoluteJump(entry + len);
+            code.insert(code.end(), resume.begin(), resume.end());
+        }
         return code;
     }
 
@@ -524,6 +641,8 @@ namespace
         }
         return true;
     }
+
+    bool g_commonLibInitialized = false;
 
     // Returns the patched build, or nullptr when nothing was patched.
     [[nodiscard]] const SkeeBuild* InstallPatch()
@@ -551,7 +670,7 @@ namespace
         const auto it = std::find_if(kBuilds.begin(), kBuilds.end(),
             [&](const SkeeBuild& b) { return b.timeDateStamp == stamp && b.sizeOfImage == size; });
         if (it == kBuilds.end()) {
-            SKSE::log::warn("This skee64.dll build is not supported (supported: RaceMenu 0.4.20.0 Steam/GOG, 0.4.19.16, "
+            SKSE::log::warn("This skee64.dll build is not supported (supported: RaceMenu 0.5.0.0-beta, 0.4.20.0 Steam/GOG, 0.4.19.16, "
                             "0.4.16 SE); not patching");
             return nullptr;
         }
@@ -566,13 +685,17 @@ namespace
                             "plugin patched it first); not patching", build.name, diff);
             return nullptr;
         }
+        if (!build.dataHandlerRva && !g_commonLibInitialized) {
+            SKSE::log::warn("{} requires a 1.5.x or 1.6.x game runtime; not patching", build.name);
+            return nullptr;
+        }
 
         // All targets first, so a failure leaves skee64 untouched (all sites or none).
         std::vector<std::pair<std::uint8_t*, std::int32_t>> targets;
         for (const auto& s : build.sites) {
             std::uint8_t* mem = s.kind == PatchKind::kInlineLoop ?
                                     AllocExecNear(InlineLoopStub(s.nameRsp), base, base + size) :
-                                    AllocExecNear(WholeFunctionThunk(), base, base + size);
+                                    AllocExecNear(WholeFunctionThunk(base + s.rva, s.len, build.dataHandlerRva != 0), base, base + size);
             std::int32_t rel = 0;
             if (!mem || !Rel32(base + s.rva, reinterpret_cast<std::uintptr_t>(mem), rel)) {
                 if (mem) {
@@ -588,12 +711,16 @@ namespace
         }
 
         // kInlineLoop: call stub + NOPs over the alignment NOPs (RAX/RCX/RDX are reloaded at the loop head).
-        // kWholeFunction: jmp thunk over the first instruction (the function is never re-entered).
+        // kWholeFunction: jmp thunk over the first instruction.
         for (std::size_t i = 0; i < build.sites.size(); ++i) {
             const auto& s = build.sites[i];
             std::vector<std::uint8_t> patch(s.len, 0x90);
             patch[0] = s.kind == PatchKind::kInlineLoop ? 0xE8 : 0xE9;
             std::memcpy(patch.data() + 1, &targets[i].second, sizeof(std::int32_t));
+            if (build.dataHandlerRva && s.kind == PatchKind::kWholeFunction) {
+                g_skeeDataHandler = reinterpret_cast<SkeeGetDataHandler>(base + build.dataHandlerRva);
+                g_originalLookup = reinterpret_cast<SkeeLookup>(targets[i].first + kAbsoluteJumpSize);
+            }
             WriteCode(base + s.rva, patch);
             SKSE::log::info("{}: patched skee64+{:X} ({}) -> {:X}", build.name, s.rva,
                 s.kind == PatchKind::kInlineLoop ? "sculpt head part lookup" : "GetHeadPartByName",
@@ -713,15 +840,25 @@ SKSEPluginLoad(const SKSE::LoadInterface* skse)
         SKSE::log::info("{} {} loading", plugin->GetName(), plugin->GetVersion().string("."));  // version from CMakeLists
     }
 
-    // Every supported RaceMenu build is for game 1.5.x or 1.6.x. Elsewhere SKSE::Init must not run: this
-    // CommonLibSSE-NG cannot read the Address Library of 1.7+, and ends the game with an error box when it tries.
-    if (const auto runtime = skse->RuntimeVersion(); runtime[1] != 5 && runtime[1] != 6) {
+    const auto runtime = skse->RuntimeVersion();
+    if (runtime[1] == 4) {
         SKSE::log::warn("Game version {} is not supported; not patching", runtime.string("."));
         return true;
     }
-    SKSE::Init(skse);
-
-    if (auto* messaging = SKSE::GetMessagingInterface(); !messaging || !messaging->RegisterListener(OnMessage)) {
+    bool registered = false;
+    if (runtime[0] == 1 && (runtime[1] == 5 || runtime[1] == 6)) {
+        SKSE::Init(skse);
+        g_commonLibInitialized = true;
+        const auto* messaging = SKSE::GetMessagingInterface();
+        registered = messaging && messaging->RegisterListener(OnMessage);
+    } else {
+        // This CommonLib cannot open the 1.7 Address Library. SKSE supplies both pieces of the listener ABI.
+        const auto* messaging = static_cast<const SKSE::detail::SKSEMessagingInterface*>(
+            skse->QueryInterface(SKSE::LoadInterface::kMessaging));
+        registered = messaging && messaging->RegisterListener &&
+            messaging->RegisterListener(skse->GetPluginHandle(), "SKSE", reinterpret_cast<void*>(&OnMessage));
+    }
+    if (!registered) {
         SKSE::log::error("Could not register the SKSE message listener");
         return false;
     }
