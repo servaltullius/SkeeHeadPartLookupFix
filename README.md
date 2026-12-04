@@ -104,8 +104,8 @@ The figures are for one save load (they restart when a save starts loading). A l
 
 - It only helps when a character with RaceMenu sculpt data has its face rebuilt. It does not raise
   average FPS; it removes the hitches those rebuilds cause.
-- On the 0.4.x AE builds, three more copies of the same lookup are inlined into RaceMenu code paths that did
-  not show up in profiling (they look like preset handling). Those keep the original scan.
+- On the 0.4.x AE builds, three more copies of the same lookup are inlined into RaceMenu's sculpt editor. They
+  run only while you edit a sculpt, and keep the original scan.
 
 ## Credits
 

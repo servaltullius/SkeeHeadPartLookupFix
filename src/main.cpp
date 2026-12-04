@@ -26,7 +26,7 @@
 // Supported builds (kBuilds): RaceMenu 0.4.20.0 Steam and GOG, 0.4.19.16 (AE 1.6.1170): sculpt loop + the
 // function; 0.4.16 (SE 1.5.97) and 0.5.0.0-beta (AE 1.7.104): the function, including sculpt (six callers
 // in the beta). A build is recognised by its PE timestamp and image size, then the instructions are checked.
-// Three more inlined copies on the 0.4.x AE builds (preset paths, not hot in profiles) keep the original scan.
+// Three more inlined copies on the 0.4.x AE builds (RaceMenu's sculpt editor) keep the original scan.
 
 #include <RE/Skyrim.h>
 #include <SKSE/SKSE.h>
